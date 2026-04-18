@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ETFforAI · 智能投资分析</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+        body{background:#f5f6f8;padding:20px;max-width:480px;margin:0 auto}
+        .title{text-align:center;font-size:22px;font-weight:600;color:#222;margin-bottom:20px}
+        .select-box{background:#fff;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+        select,button{width:100%;padding:12px;border-radius:8px;border:1px solid #e0e0e0;font-size:16px;margin-top:10px}
+        button{background:#c9a86c;color:white;border:none;cursor:pointer}
+        button:disabled{background:#ccc}
+        .result-card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+        .card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #f0f0f0}
+        .card-title{font-size:18px;font-weight:600}
+        .card-code{font-size:14px;color:#666}
+        .info-row{display:flex;justify-content:space-between;margin-bottom:16px}
+        .info-col{width:48%}
+        .label{font-size:14px;color:#666;margin-bottom:6px}
+        .suggest{display:inline-block;padding:8px 14px;background:#fff9e6;border:1px solid #e6d5a8;border-radius:8px;font-size:16px;font-weight:600;color:#b4883d}
+        .date{font-size:16px;color:#333}
+        .reason{margin-top:16px;font-size:15px;line-height:1.7;color:#333;white-space:pre-line}
+        .loading{color:#999;font-style:italic}
+    </style>
+</head>
+<body>
+    <div class="title">📊 ETFforAI · 智能分析</div>
+    <div class="select-box">
+        <label>选择ETF标的：</label>
+        <select id="etfSel">
+            {% for e in etf_list %}
+            <option value="{{e}}">{{e}}</option>
+            {% endfor %}
+        </select>
+        <button onclick="analyze()" id="btn">开始分析</button>
+    </div>
+    <div id="result"></div>
+
+    <script>
+        async function analyze(){
+            const btn=document.getElementById('btn');
+            const res=document.getElementById('result');
+            const key=document.getElementById('etfSel').value;
+            btn.disabled=true;
+            res.innerHTML='<div class="result-card"><div class="loading">🧠 AI正在分析...</div></div>';
+            
+            const resp=await fetch('/get_advice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({etf_key:key})});
+            const data=await resp.json();
+            btn.disabled=false;
+            
+            if(data.code!==200){res.innerHTML='<div class="result-card">'+data.msg+'</div>';return;}
+            const d=data.data;
+            const txt=`基于当前信息，我${d.suggest==='买入'?'建议买入':d.suggest==='持有'?'建议持有':'建议观望'}。\n\n${d.reason}`;
+            
+            res.innerHTML=`<div class="result-card">
+                <div class="card-header">
+                    <span class="card-title">投资建议</span>
+                    <span class="card-code">${d.code} | ${d.date}</span>
+                </div>
+                <div class="info-row">
+                    <div class="info-col"><div class="label">操作建议</div><div class="suggest">${d.suggest}</div></div>
+                    <div class="info-col"><div class="label">信心度</div><div class="date">${d.confidence}</div></div>
+                </div>
+                <div class="reason" id="text"></div>
+            </div>`;
+            
+            let i=0,t=document.getElementById('text');
+            const itv=setInterval(()=>{if(i>=txt.length){clearInterval(itv);return;}t.textContent+=txt[i];i++;},15);
+        }
+    </script>
+</body>
+</html>
